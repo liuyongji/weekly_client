@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../bean/cover_image_bean.dart';
 import '../../bean/tool_bean.dart';
 import '../../bean/ai_related_bean.dart';
+import '../../bean/resource_bean.dart';
 import 'allcollect_state.dart';
 
 class AllCollectLogic extends GetxController {
@@ -26,11 +27,17 @@ class AllCollectLogic extends GetxController {
       // 1. 加载封面图收藏
       await _loadFavoriteCoverImages(prefs);
       
-      // 2. 加载工具收藏
+      // 2. 加载内页图收藏
+      await _loadFavoriteInnerImages(prefs);
+      
+      // 3. 加载工具收藏
       await _loadFavoriteTools(prefs);
       
-      // 3. 加载 AI 相关收藏
+      // 4. 加载 AI 相关收藏
       await _loadFavoriteAiItems(prefs);
+      
+      // 5. 加载资源收藏
+      await _loadFavoriteResources(prefs);
     } catch (e) {
       print('加载收藏数据失败：$e');
     } finally {
@@ -59,6 +66,29 @@ class AllCollectLogic extends GetxController {
       }
     }
     state.favoriteCoverImages(favorites);
+  }
+
+  /// 加载收藏的内页图
+  Future<void> _loadFavoriteInnerImages(SharedPreferences prefs) async {
+    final favoriteKeys = prefs.getStringList('inner_favorites') ?? [];
+    if (favoriteKeys.isEmpty) {
+      return;
+    }
+
+    // 读取 inner_images.json
+    final String jsonString = await rootBundle.loadString('assets/json/inner_images.json');
+    final List<dynamic> jsonList = json.decode(jsonString);
+    final List<CoverImageBean> allInnerImages = jsonList.map((json) => CoverImageBean.fromJson(json)).toList();
+
+    // 根据 key 筛选出收藏的图片
+    List<CoverImageBean> favorites = [];
+    for (int i = 0; i < allInnerImages.length; i++) {
+      String key = 'inner_${allInnerImages[i].path}';
+      if (favoriteKeys.contains(key)) {
+        favorites.add(allInnerImages[i]);
+      }
+    }
+    state.favoriteInnerImages(favorites);
   }
 
   /// 加载收藏的工具
@@ -109,6 +139,31 @@ class AllCollectLogic extends GetxController {
     }
     print('收藏的 AI 项目：${favorites.length}');
     state.favoriteAiItems(favorites);
+  }
+
+  /// 加载收藏的资源
+  Future<void> _loadFavoriteResources(SharedPreferences prefs) async {
+    final favoriteKeys = prefs.getStringList('resource_favorites') ?? [];
+    if (favoriteKeys.isEmpty) {
+      return;
+    }
+
+    // 读取 resource.json
+    final String jsonString = await rootBundle.loadString('assets/json/resource.json');
+    final List<dynamic> jsonList = json.decode(jsonString);
+    // 需要与 resource_page.dart 保持一致：倒序加载
+    final List<ResourceBean> allResources = jsonList.map((json) => ResourceBean.fromJson(json)).toList().reversed.toList();
+
+    // 根据 key 筛选出收藏的资源
+    List<ResourceBean> favorites = [];
+    for (int i = 0; i < allResources.length; i++) {
+      String key = 'resource_${allResources[i].issue}_$i';
+      if (favoriteKeys.contains(key)) {
+        favorites.add(allResources[i]);
+      }
+    }
+    print('收藏的资源：${favorites.length}');
+    state.favoriteResources(favorites);
   }
 
   /// 切换 Tab

@@ -23,7 +23,7 @@ class _AllCollectPageState extends State<AllCollectPage> with SingleTickerProvid
   void initState() {
     super.initState();
     _pageConIntloller = PageController();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -49,8 +49,10 @@ class _AllCollectPageState extends State<AllCollectPage> with SingleTickerProvid
             return ButtonsTabBarWidget(
               [
                 Tab(text: '封面图 (${state.favoriteCoverImages.length})'),
+                Tab(text: '内页图 (${state.favoriteInnerImages.length})'),
                 Tab(text: '工具 (${state.favoriteTools.length})'),
                 Tab(text: 'AI 相关 (${state.favoriteAiItems.length})'),
+                Tab(text: '资源 (${state.favoriteResources.length})'),
               ],
               (index) {
                 logic.changeTab(index);
@@ -75,8 +77,10 @@ class _AllCollectPageState extends State<AllCollectPage> with SingleTickerProvid
                     },
                     children: [
                       _buildCoverImageList(),
+                      _buildInnerImageList(),
                       _buildToolList(),
                       _buildAiList(),
+                      _buildResourceList(),
                     ],
                   )),
           ),
@@ -121,6 +125,42 @@ class _AllCollectPageState extends State<AllCollectPage> with SingleTickerProvid
     });
   }
 
+  /// 构建内页图收藏列表
+  Widget _buildInnerImageList() {
+    return Obx(() {
+      if (state.favoriteInnerImages.isEmpty) {
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.favorite_border, size: 64, color: Colors.grey),
+              SizedBox(height: 16),
+              Text(
+                '暂无收藏的内页图',
+                style: TextStyle(color: Colors.grey, fontSize: 16.sp),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return GridView.builder(
+        padding: EdgeInsets.all(8.0.w),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 8.0.w,
+          crossAxisSpacing: 8.0.w,
+          childAspectRatio: 0.75,
+        ),
+        itemCount: state.favoriteInnerImages.length,
+        itemBuilder: (context, index) {
+          final image = state.favoriteInnerImages[index];
+          return _buildGridItem(image, image.title);
+        },
+      );
+    });
+  }
+
   /// 构建工具收藏列表
   Widget _buildToolList() {
     return Obx(() {
@@ -149,6 +189,7 @@ class _AllCollectPageState extends State<AllCollectPage> with SingleTickerProvid
             tool.name,
             tool.description,
             tool.image.isNotEmpty ? tool.image : null,
+            tool.issue,
           );
         },
       );
@@ -183,6 +224,42 @@ class _AllCollectPageState extends State<AllCollectPage> with SingleTickerProvid
             item.name,
             item.description,
             item.image.isNotEmpty ? item.image : null,
+            item.issue,
+          );
+        },
+      );
+    });
+  }
+
+  /// 构建资源收藏列表
+  Widget _buildResourceList() {
+    return Obx(() {
+      if (state.favoriteResources.isEmpty) {
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.favorite_border, size: 64, color: Colors.grey),
+              SizedBox(height: 16),
+              Text(
+                '暂无收藏的资源',
+                style: TextStyle(color: Colors.grey, fontSize: 16.sp),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return ListView.builder(
+        padding: EdgeInsets.all(16.0.w),
+        itemCount: state.favoriteResources.length,
+        itemBuilder: (context, index) {
+          final resource = state.favoriteResources[index];
+          return _buildListItem(
+            resource.name,
+            resource.description,
+            resource.image.isNotEmpty ? resource.image : null,
+            resource.issue,
           );
         },
       );
@@ -239,7 +316,7 @@ class _AllCollectPageState extends State<AllCollectPage> with SingleTickerProvid
   }
 
   /// 构建列表项（工具和 AI）
-  Widget _buildListItem(String title, String description, String? imagePath) {
+  Widget _buildListItem(String title, String description, String? imagePath, String issue) {
     return Container(
       margin: EdgeInsets.only(bottom: 16.0.w),
       padding: EdgeInsets.all(16.0.w),
@@ -257,13 +334,35 @@ class _AllCollectPageState extends State<AllCollectPage> with SingleTickerProvid
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 35.sp,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 35.sp,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+              ),
+              SizedBox(width: 8.w),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.w),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(8.0.w),
+                ),
+                child: Text(
+                  'Issue $issue',
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    color: Colors.blue,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
           ),
           SizedBox(height: 8.h),
           Text(

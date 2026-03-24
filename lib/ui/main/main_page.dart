@@ -8,6 +8,7 @@ import 'main_logic.dart';
 import 'main_state.dart';
 import '../index/index_page.dart';
 import '../tools/tools_page.dart';
+import '../resource/resource_page.dart';
 import '../airelated/airelated_page.dart';
 
 class MainPage extends StatefulWidget {
@@ -22,7 +23,7 @@ class _MainPageState extends State<MainPage>  with SingleTickerProviderStateMixi
   final MainState state = Get.find<MainLogic>().state;
   late PageController _pageConIntloller;
   late TabController _tabController;
-  List<Widget> pages = [const IndexPage(), const ToolsPage(), const AiRelatedPage(), UserPage()];
+  List<Widget> pages = [const IndexPage(), const ToolsPage(), const ResourcePage(), const AiRelatedPage(), UserPage()];
   double barHeight=60.h;
 
   @override
@@ -56,8 +57,8 @@ class _MainPageState extends State<MainPage>  with SingleTickerProviderStateMixi
               items: [
                 TabItem(icon: Image(image: AssetImage("assets/navigaten/tab1_unselect.png")),activeIcon: Image(image: AssetImage("assets/navigaten/tab1.png")), title: ''),
                 TabItem(icon: Image(image: AssetImage("assets/navigaten/tab2_unselect.png")),activeIcon: Image(image: AssetImage("assets/navigaten/tab2.png")), title: ''),
-                // TabItem(icon: Image(image: AssetImage("assets/images/camera.png")), title: ''),
                 TabItem(icon: Image(image: AssetImage("assets/navigaten/tab3_unselect.png")),activeIcon: Image(image: AssetImage("assets/navigaten/tab3.png")), title: ''),
+                TabItem(icon: Image(image: AssetImage("assets/navigaten/tab5_unselect.png")),activeIcon: Image(image: AssetImage("assets/navigaten/tab5.png")), title: ''),
                 TabItem(icon: Image(image: AssetImage("assets/navigaten/tab4_unselect.png")),activeIcon: Image(image: AssetImage("assets/navigaten/tab4.png")), title: ''),
               ],
 
@@ -67,26 +68,7 @@ class _MainPageState extends State<MainPage>  with SingleTickerProviderStateMixi
               },
             ) 
 
-      // bottomNavigationBar:Obx( ()=>
-      //     BottomNavigationBar(
-      //       showSelectedLabels:false,
-      //       showUnselectedLabels:false,
-      //       items: [
-      //         BottomNavigationBarItem(icon: Image(image: AssetImage("assets/navigaten/tab1_unselect.png"),width: 50,),activeIcon: Image(image: AssetImage("assets/navigaten/tab1.png"),width: 50,), label: ""),
-      //         BottomNavigationBarItem(icon: Image(image: AssetImage("assets/navigaten/tab2_unselect.png"),width: 50,),activeIcon: Image(image: AssetImage("assets/navigaten/tab2.png"),width: 50,), label: ""),
-      //         BottomNavigationBarItem(icon: Image(image: AssetImage("assets/navigaten/tab3_unselect.png"),width: 50,),activeIcon: Image(image: AssetImage("assets/navigaten/tab3.png"),width: 50,), label: ""),
-      //         BottomNavigationBarItem(icon: Image(image: AssetImage("assets/navigaten/tab4_unselect.png"),width: 50,),activeIcon: Image(image: AssetImage("assets/navigaten/tab4.png"),width: 50,), label: ""),
-      //         // BottomNavigationBarItem(icon: Image(image: AssetImage("assets/navigaten/tab1_unselect.png"),height: barHeight,fit: BoxFit.fitHeight,),activeIcon: Image(image: AssetImage("assets/navigaten/tab1.png"),height: barHeight,fit: BoxFit.fitHeight,), label: ""),
-      //         // BottomNavigationBarItem(icon: Image(image: AssetImage("assets/navigaten/tab2_unselect.png"),height: barHeight,fit: BoxFit.fitHeight,),activeIcon: Image(image: AssetImage("assets/navigaten/tab2.png"),height: barHeight,fit: BoxFit.fitHeight,), label: ""),
-      //         // BottomNavigationBarItem(icon: Image(image: AssetImage("assets/navigaten/tab3_unselect.png"),height: barHeight,fit: BoxFit.fitHeight,),activeIcon: Image(image: AssetImage("assets/navigaten/tab3.png"),height: barHeight,fit: BoxFit.fitHeight,), label: ""),
-      //         // BottomNavigationBarItem(icon: Image(image: AssetImage("assets/navigaten/tab4_unselect.png"),height: barHeight,fit: BoxFit.fitHeight,),activeIcon: Image(image: AssetImage("assets/navigaten/tab4.png"),height: barHeight,fit: BoxFit.fitHeight,), label: ""),
-      //       ],
-      //       currentIndex: state.selectedIndex.value,
-      //       fixedColor: Colors.transparent,
-      //       type: BottomNavigationBarType.fixed,
-      //       onTap: _onItemTapped,
-      //     ),
-      // ),
+      
     );
   }
 

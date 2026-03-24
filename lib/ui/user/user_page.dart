@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 import 'CustomUserItem.dart';
 import '../../app/routes.dart';
 
-
 class UserPage extends StatefulWidget {
   const UserPage({super.key});
 
@@ -14,17 +13,10 @@ class UserPage extends StatefulWidget {
 }
 
 class _UserPageState extends State<UserPage> {
- 
   @override
   void initState() {
     super.initState();
-   
   }
-
-
-
-  
-
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +31,7 @@ class _UserPageState extends State<UserPage> {
     );
   }
 
-    Widget buildPersonalInfo() {
+  Widget buildPersonalInfo() {
     return Container(
       width: double.infinity,
       margin: EdgeInsets.all(16.0.w),
@@ -60,15 +52,38 @@ class _UserPageState extends State<UserPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(height: 55.h),
-          CustomUserItem('图片模式','', onTap: () => {}),
-          CustomUserItem('全部收藏','', onTap: () {
-            Get.toNamed(Routes.allCollect);
-          }),
-          
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    '图片模式',
+                    style: TextStyle(fontSize: 28.sp, color: Colors.black),
+                  ),
+                  Spacer(),
+                  Image(
+                    image: AssetImage("assets/icons/ic_play.png"),
+                    height: 44.w,
+                    width: 44.w,
+                  ),
+                ],
+              ),
+
+              Padding(padding: EdgeInsets.only(top: 20.w)),
+              Divider(height: 1, color: Colors.grey[200]),
+              Padding(padding: EdgeInsets.only(top: 20.w)),
+            ],
+          ),
+          CustomUserItem(
+            '全部收藏',
+            '',
+            onTap: () {
+              Get.toNamed(Routes.allCollect);
+            },
+          ),
         ],
       ),
     );
   }
-
- 
 }

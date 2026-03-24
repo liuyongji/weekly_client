@@ -1,9 +1,10 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:get/get.dart';
+
+import 'airelated_logic.dart';
+import 'airelated_state.dart';
 
 class AiRelatedPage extends StatefulWidget {
   const AiRelatedPage({super.key});
@@ -12,54 +13,32 @@ class AiRelatedPage extends StatefulWidget {
   State<AiRelatedPage> createState() => _AiRelatedPageState();
 }
 
-class _AiRelatedPageState extends State<AiRelatedPage> {
-  List<AiRelatedBean> aiItems = [];
-  bool isLoading = true;
-  Set<String> _favorites = {}; // 存储收藏的 item key
+class _AiRelatedPageState extends State<AiRelatedPage> with AutomaticKeepAliveClientMixin {
+  late final AiRelatedLogic logic;
+  late final AiRelatedState state;
+  final ScrollController _scrollController = ScrollController();
+  bool _hasRestoredScroll = false;
 
+  @override
+  bool get wantKeepAlive => true; // 【核心】返回 true 开启保活
+  
   @override
   void initState() {
     super.initState();
-    _loadData();
-    _loadFavorites();
+    logic = Get.find<AiRelatedLogic>();
+    state = Get.find<AiRelatedLogic>().state;
+    _scrollController.addListener(_onScrollChanged);
   }
 
-  Future<void> _loadData() async {
-    try {
-      final String response = await rootBundle.loadString('assets/json/ai_related.json');
-      final data = json.decode(response);
-      setState(() {
-        // 将数据倒序，从最新的开始显示
-        var aiList = (data as List).map((e) => AiRelatedBean.fromJson(e)).toList();
-        aiList = aiList.reversed.toList();
-        aiItems = aiList;
-        isLoading = false;
-      });
-    } catch (e) {
-      print('加载数据失败：$e');
-      setState(() {
-        isLoading = false;
-      });
-    }
+  void _onScrollChanged() {
+    logic.saveScrollPosition(_scrollController.offset);
   }
 
-  Future<void> _loadFavorites() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _favorites = Set<String>.from(prefs.getStringList('ai_favorites') ?? []);
-    });
-  }
-
-  Future<void> _toggleFavorite(String key) async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      if (_favorites.contains(key)) {
-        _favorites.remove(key);
-      } else {
-        _favorites.add(key);
-      }
-      prefs.setStringList('ai_favorites', _favorites.toList());
-    });
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScrollChanged);
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _launchUrl(String url) async {
@@ -80,24 +59,36 @@ class _AiRelatedPageState extends State<AiRelatedPage> {
         backgroundColor: Colors.white,
         elevation: 0,
       ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16.0),
-                itemCount: aiItems.length,
-                itemBuilder: (context, index) {
-                  return _buildAiItem(aiItems[index], index);
-                },
-              ),
-            ),
+      body: Obx(() {
+        // 数据加载完成后恢复滑动位置
+        if (!state.isLoading.value && !_hasRestoredScroll && state.savedScrollPosition.value > 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_scrollController.hasClients && state.savedScrollPosition.value > 0) {
+              _scrollController.jumpTo(state.savedScrollPosition.value);
+              _hasRestoredScroll = true;
+            }
+          });
+        }
+        return state.isLoading.value
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: () async => logic.loadData(),
+                child: ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(16.0),
+                  itemCount: state.aiItems.length,
+                  itemBuilder: (context, index) {
+                    return _buildAiItem(state.aiItems[index], index);
+                  },
+                ),
+              );
+      }),
     );
   }
 
   Widget _buildAiItem(AiRelatedBean item, int index) {
     final String itemKey = 'ai_${item.issue}_${index}';
-    final bool isFavorite = _favorites.contains(itemKey);
+    final bool isFavorite = state.favorites.contains(itemKey);
     
     return Container(
       margin: const EdgeInsets.only(bottom: 16.0),
@@ -153,7 +144,7 @@ class _AiRelatedPageState extends State<AiRelatedPage> {
                 // 收藏按钮
                 GestureDetector(
                   onTap: () {
-                    _toggleFavorite(itemKey);
+                    logic.toggleFavorite(itemKey);
                   },
                   child: Icon(
                     isFavorite ? Icons.favorite : Icons.favorite_border,
@@ -180,9 +171,8 @@ class _AiRelatedPageState extends State<AiRelatedPage> {
                 borderRadius: BorderRadius.circular(8.0),
                 child: CachedNetworkImage(
                   imageUrl: item.image,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.fitWidth,
                   width: double.infinity,
-                  height: 150,
                   placeholder: (context, url) => Container(
                     color: Colors.grey[200],
                     child: const Center(
@@ -240,32 +230,6 @@ class _AiRelatedPageState extends State<AiRelatedPage> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class AiRelatedBean {
-  String name;
-  String link;
-  String issue;
-  String description;
-  String image;
-
-  AiRelatedBean({
-    required this.name,
-    required this.link,
-    required this.issue,
-    required this.description,
-    required this.image,
-  });
-
-  factory AiRelatedBean.fromJson(Map<String, dynamic> json) {
-    return AiRelatedBean(
-      name: json['name'] ?? '',
-      link: json['link'] ?? '',
-      issue: json['issue'] ?? '',
-      description: json['description'] ?? '',
-      image: json['image'] ?? '',
     );
   }
 }

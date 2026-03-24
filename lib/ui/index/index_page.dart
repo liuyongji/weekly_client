@@ -1,12 +1,10 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:get/get.dart';
 
 import '../../app/routes.dart';
 import '../../bean/cover_image_bean.dart';
+import 'index_logic.dart';
 
 class IndexPage extends StatefulWidget {
   const IndexPage({super.key});
@@ -15,56 +13,27 @@ class IndexPage extends StatefulWidget {
   State<IndexPage> createState() => _IndexPageState();
 }
 
-class _IndexPageState extends State<IndexPage> {
-  List<CoverImageBean> coverImages = [];
-  bool isLoading = true;
-  // 缓存每个图片的加载状态：true=使用远程，false=使用本地
-  Map<int, bool> _imageUseRemote = {};
-  // 收藏的图片 key 集合
-  Set<String> _favorites = {};
+class _IndexPageState extends State<IndexPage> with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
+  late PageController _pageController;
+  late TabController _tabController;
+  final logic = Get.find<IndexLogic>();
+  final state = Get.find<IndexLogic>().state;
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
-    _loadFavorites();
+    _pageController = PageController();
+    _tabController = TabController(length: 2, vsync: this);
   }
 
-  /// 加载收藏列表
-  Future<void> _loadFavorites() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _favorites = Set<String>.from(prefs.getStringList('cover_favorites') ?? []);
-    });
-  }
-
-  /// 切换收藏状态
-  Future<void> _toggleFavorite(String key) async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      if (_favorites.contains(key)) {
-        _favorites.remove(key);
-      } else {
-        _favorites.add(key);
-      }
-      prefs.setStringList('cover_favorites', _favorites.toList());
-    });
-  }
-
-  Future<void> _loadData() async {
-    try {
-      final String response = await rootBundle.loadString('assets/json/cover_images.json');
-      final data = json.decode(response);
-      setState(() {
-        coverImages = (data as List).map((e) => CoverImageBean.fromJson(e)).toList();
-        isLoading = false;
-      });
-    } catch (e) {
-      print('加载数据失败：$e');
-      setState(() {
-        isLoading = false;
-      });
-    }
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _tabController.dispose();
+    logic.onClose();
+    super.dispose();
   }
 
   @override
@@ -72,48 +41,81 @@ class _IndexPageState extends State<IndexPage> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('封面图片'),
+        title: const Text('首页'),
         backgroundColor: Colors.white,
         elevation: 0,
+        toolbarHeight: 50.0, // 限制标题栏高度
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: [
+            Obx(() => Tab(text: '封面图 (${state.coverImages.length})')),
+            Obx(() => Tab(text: '内页图 (${state.innerImages.length})')),
+          ],
+          labelColor: Colors.black,
+          unselectedLabelColor: Colors.grey,
+          indicatorColor: Colors.black,
+          onTap: (index) {
+            _pageController.animateToPage(
+              index,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOut,
+            );
+          },
+        ),
       ),
-      body: isLoading
+      body: Obx(() => state.isLoading.value
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: _buildWaterfallGrid(),
-            ),
+          : PageView(
+              controller: _pageController,
+              onPageChanged: (index) {
+                logic.changeTab(index);
+                _tabController.animateTo(index);
+              },
+              children: [
+                _buildWaterfallGrid(state.coverImages, true),
+                _buildWaterfallGrid(state.innerImages, false),
+              ],
+            )),
     );
   }
 
-  Widget _buildWaterfallGrid() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // 计算列数，根据屏幕宽度动态调整
-        double itemWidth = (constraints.maxWidth - 20) / 2;
-        int crossAxisCount = itemWidth < 150 ? 3 : 2;
-        
-        return Padding(
-          padding: const EdgeInsets.all(10.0),
-          child: GridView.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: crossAxisCount,
-              mainAxisSpacing: 10.0,
-              crossAxisSpacing: 10.0,
-              childAspectRatio: 0.75, // 宽高比，可根据需要调整
+  Widget _buildWaterfallGrid(List<CoverImageBean> images, bool isCoverImage) {
+    return RefreshIndicator(
+      onRefresh: () async => logic.loadData(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 计算列数，根据屏幕宽度动态调整
+          double itemWidth = (constraints.maxWidth - 20) / 2;
+          int crossAxisCount = itemWidth < 150 ? 3 : 2;
+          
+          return Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: GridView.builder(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                mainAxisSpacing: 10.0,
+                crossAxisSpacing: 10.0,
+                childAspectRatio: 0.75, // 宽高比，可根据需要调整
+              ),
+              itemCount: images.length,
+              itemBuilder: (context, index) {
+                return _buildGridItem(images[index], index, isCoverImage);
+              },
             ),
-            itemCount: coverImages.length,
-            itemBuilder: (context, index) {
-              return _buildGridItem(coverImages[index], index);
-            },
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildGridItem(CoverImageBean bean, int index) {
-    final String itemKey = 'cover_${bean.path}';
-    final bool isFavorite = _favorites.contains(itemKey);
+  Widget _buildGridItem(CoverImageBean bean, int index, bool isCoverImage) {
+    // 根据类型生成不同的 key（使用 path 而不是 remotepath）
+    final String prefix = isCoverImage ? 'cover' : 'inner';
+    final String itemKey = '${prefix}_${bean.path}';
+    // 判断是否已收藏
+    final bool isFavorite = isCoverImage 
+        ? state.coverFavorites.contains(itemKey)
+        : state.innerFavorites.contains(itemKey);
     
     return GestureDetector(
       onTap: () {
@@ -140,23 +142,32 @@ class _IndexPageState extends State<IndexPage> {
               Positioned(
                 top: 8,
                 right: 8,
-                child: GestureDetector(
-                  onTap: () {
-                    _toggleFavorite(itemKey);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.3),
-                      shape: BoxShape.circle,
+                child: Obx(() {
+                  final String prefix = isCoverImage ? 'cover' : 'inner';
+                  final String itemKey = '${prefix}_${bean.path}';
+                  // 判断是否已收藏
+                  final bool isFavorite = isCoverImage 
+                      ? state.coverFavorites.contains(itemKey)
+                      : state.innerFavorites.contains(itemKey);
+                  
+                  return GestureDetector(
+                    onTap: () {
+                      logic.toggleFavorite(itemKey, index, isCoverImage);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.3),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        isFavorite ? Icons.favorite : Icons.favorite_border,
+                        color: isFavorite ? Colors.red : Colors.white,
+                        size: 24,
+                      ),
                     ),
-                    child: Icon(
-                      isFavorite ? Icons.favorite : Icons.favorite_border,
-                      color: isFavorite ? Colors.red : Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                ),
+                  );
+                }),
               ),
               // 底部描述文字
               Positioned(
@@ -180,7 +191,7 @@ class _IndexPageState extends State<IndexPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        bean.title.isNotEmpty ? bean.title : '封面图片',
+                        bean.title.isNotEmpty ? bean.title :bean.issue,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
@@ -201,45 +212,22 @@ class _IndexPageState extends State<IndexPage> {
   /// 智能图片加载：优先本地，失败后加载远程
   Widget _buildSmartImage(CoverImageBean bean, int index) {
     // 如果已经确定使用远程图片，直接返回
-    if (_imageUseRemote[index] == true) {
-      return CachedNetworkImage(
-        imageUrl: bean.remotepath,
-        fit: BoxFit.cover,
-        placeholder: (context, url) => Container(
-          color: Colors.grey[200],
-          child: const Center(
-            child: CircularProgressIndicator(strokeWidth: 2.0),
-          ),
-        ),
-        errorWidget: (context, url, error) => Container(
-          color: Colors.grey[200],
-          child: const Icon(Icons.error, color: Colors.grey),
-        ),
-      );
-    }
 
-    // 优先尝试加载本地图片
-    return Image.asset(
-      'assets/${bean.path}',
+    return CachedNetworkImage(
+      imageUrl: bean.remotepath,
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        // 本地加载失败，切换到远程图片
-        // 使用 postFrameCallback 避免在 build 过程中调用 setState
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _imageUseRemote[index] = true;
-            setState(() {});
-          }
-        });
-        
-        // 返回一个临时的占位图
-        return Container(
-          color: Colors.grey[200],
-          child: const Center(
-            child: CircularProgressIndicator(strokeWidth: 2.0),
+      placeholder:
+          (context, url) => Container(
+            color: Colors.grey[200],
+            child: const Center(
+              child: CircularProgressIndicator(strokeWidth: 2.0),
+            ),
           ),
-        );
-      },
+      errorWidget:
+          (context, url, error) => Container(
+            color: Colors.grey[200],
+            child: const Icon(Icons.error, color: Colors.grey),
+          ),
     );
   }
 

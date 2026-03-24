@@ -1,9 +1,10 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:get/get.dart';
+
+import 'tools_logic.dart';
+import 'tools_state.dart';
 
 class ToolsPage extends StatefulWidget {
   const ToolsPage({super.key});
@@ -12,54 +13,32 @@ class ToolsPage extends StatefulWidget {
   State<ToolsPage> createState() => _ToolsPageState();
 }
 
-class _ToolsPageState extends State<ToolsPage> {
-  List<ToolBean> tools = [];
-  bool isLoading = true;
-  Set<String> _favorites = {}; // 存储收藏的 item key
+class _ToolsPageState extends State<ToolsPage> with AutomaticKeepAliveClientMixin {
+  late final ToolsLogic logic;
+  late final ToolsState state;
+  final ScrollController _scrollController = ScrollController();
+  bool _hasRestoredScroll = false;
 
+  @override
+  bool get wantKeepAlive => true; // 【核心】返回 true 开启保活
+  
   @override
   void initState() {
     super.initState();
-    _loadData();
-    _loadFavorites();
+    logic = Get.find<ToolsLogic>();
+    state = Get.find<ToolsLogic>().state;
+    _scrollController.addListener(_onScrollChanged);
   }
 
-  Future<void> _loadData() async {
-    try {
-      final String response = await rootBundle.loadString('assets/json/tools.json');
-      final data = json.decode(response);
-      setState(() {
-        // 将数据倒序，从最新的开始显示
-        var toolsList = (data as List).map((e) => ToolBean.fromJson(e)).toList();
-        toolsList = toolsList.reversed.toList();
-        tools = toolsList;
-        isLoading = false;
-      });
-    } catch (e) {
-      print('加载数据失败：$e');
-      setState(() {
-        isLoading = false;
-      });
-    }
+  void _onScrollChanged() {
+    logic.saveScrollPosition(_scrollController.offset);
   }
 
-  Future<void> _loadFavorites() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _favorites = Set<String>.from(prefs.getStringList('tools_favorites') ?? []);
-    });
-  }
-
-  Future<void> _toggleFavorite(String key) async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      if (_favorites.contains(key)) {
-        _favorites.remove(key);
-      } else {
-        _favorites.add(key);
-      }
-      prefs.setStringList('tools_favorites', _favorites.toList());
-    });
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScrollChanged);
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _launchUrl(String url) async {
@@ -80,24 +59,36 @@ class _ToolsPageState extends State<ToolsPage> {
         backgroundColor: Colors.white,
         elevation: 0,
       ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16.0),
-                itemCount: tools.length,
-                itemBuilder: (context, index) {
-                  return _buildToolItem(tools[index], index);
-                },
-              ),
-            ),
+      body: Obx(() {
+        // 数据加载完成后恢复滑动位置
+        if (!state.isLoading.value && !_hasRestoredScroll && state.savedScrollPosition.value > 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_scrollController.hasClients && state.savedScrollPosition.value > 0) {
+              _scrollController.jumpTo(state.savedScrollPosition.value);
+              _hasRestoredScroll = true;
+            }
+          });
+        }
+        return state.isLoading.value
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: () async => logic.loadData(),
+                child: ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(16.0),
+                  itemCount: state.tools.length,
+                  itemBuilder: (context, index) {
+                    return _buildToolItem(state.tools[index], index);
+                  },
+                ),
+              );
+      }),
     );
   }
 
   Widget _buildToolItem(ToolBean tool, int index) {
     final String itemKey = 'tools_${tool.issue}_${index}';
-    final bool isFavorite = _favorites.contains(itemKey);
+    final bool isFavorite = state.favorites.contains(itemKey);
     
     return Container(
       margin: const EdgeInsets.only(bottom: 16.0),
@@ -153,7 +144,7 @@ class _ToolsPageState extends State<ToolsPage> {
                 // 收藏按钮
                 GestureDetector(
                   onTap: () {
-                    _toggleFavorite(itemKey);
+                    logic.toggleFavorite(itemKey);
                   },
                   child: Icon(
                     isFavorite ? Icons.favorite : Icons.favorite_border,
@@ -180,9 +171,8 @@ class _ToolsPageState extends State<ToolsPage> {
                 borderRadius: BorderRadius.circular(8.0),
                 child: CachedNetworkImage(
                   imageUrl: tool.image,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.fitWidth,
                   width: double.infinity,
-                  height: 150,
                   placeholder: (context, url) => Container(
                     color: Colors.grey[200],
                     child: const Center(
@@ -240,32 +230,6 @@ class _ToolsPageState extends State<ToolsPage> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class ToolBean {
-  String name;
-  String link;
-  String issue;
-  String description;
-  String image;
-
-  ToolBean({
-    required this.name,
-    required this.link,
-    required this.issue,
-    required this.description,
-    required this.image,
-  });
-
-  factory ToolBean.fromJson(Map<String, dynamic> json) {
-    return ToolBean(
-      name: json['name'] ?? '',
-      link: json['link'] ?? '',
-      issue: json['issue'] ?? '',
-      description: json['description'] ?? '',
-      image: json['image'] ?? '',
     );
   }
 }

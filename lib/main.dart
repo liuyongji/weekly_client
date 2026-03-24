@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get_navigation/src/root/get_material_app.dart';
+import 'package:universal_platform/universal_platform.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'app/app_data.dart';
 import 'app/global.dart';
@@ -23,7 +25,15 @@ void runInitApp() async {
 
   await HttpService.doInit();
 
+  if(UniversalPlatform.isWindows) {
+    windowManager.ensureInitialized().then((response){
+      const double windowWidth = 1500;
+      const double windowHeight = 1000;
+      windowManager.setSize(Size(windowWidth, windowHeight));
+    }).then((response){
 
+    });
+  }
 
   runApp(MyApp());
 }

@@ -101,7 +101,7 @@ class _ImageDetailPageState extends State<ImageDetailPage> {
                 left: 20,
                 right: 20,
                 bottom: MediaQuery.of(context).padding.bottom + 20,
-                top: 20,
+                top: 40,
               ),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -123,7 +123,7 @@ class _ImageDetailPageState extends State<ImageDetailPage> {
                     widget.image.description.isNotEmpty ? widget.image.description : '',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 24,
+                      fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
